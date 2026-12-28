@@ -44,6 +44,11 @@ z_result_t _zp_unicast_send_keep_alive(_z_transport_unicast_t *ztu) {
 #if Z_FEATURE_MULTI_THREAD == 1 && Z_FEATURE_UNICAST_TRANSPORT == 1
 
 static void _zp_unicast_failed(_z_transport_unicast_t *ztu) {
+    // The read task holds _mutex_rx for its whole loop: stop it and wait until it has left the loop,
+    // otherwise it can still use the peer list that _z_unicast_transport_clear frees below.
+    ztu->_common._read_task_running = false;
+    _z_mutex_lock(&ztu->_common._mutex_rx);
+    _z_mutex_unlock(&ztu->_common._mutex_rx);
 #if Z_FEATURE_LIVELINESS == 1 && Z_FEATURE_SUBSCRIPTION == 1
     _z_liveliness_subscription_undeclare_all(_z_transport_common_get_session(&ztu->_common));
 #endif
